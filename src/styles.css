@@ -1,5 +1,6 @@
 :root {
-  color-scheme: light dark;
+  /* Uvek svetla verzija. Za automatsku tamnu vrati: light dark */
+  color-scheme: only light;
   /* Paleta */
   --espresso: #2e1a0e;
   --burgundy: #461312;
