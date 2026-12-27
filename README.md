@@ -2,8 +2,8 @@
 
 Lični planer na jednom mestu. React + TypeScript PWA.
 
-- **Produktivnost:** danas, kalendar, obaveze, navike, rutine, projekti, beleške, nedeljni reset
-- **Vizija:** moja godina, ciljevi, lista želja
+- **Produktivnost:** plan (dan, nedelja i mesec), obaveze, navike, rutine, projekti, fakultet, beleške, nedeljni reset
+- **Vizija:** pregled meseca, moja godina, ciljevi, lista želja
 - **Zdravlje:** ishrana, treninzi, kilaža
 - **Život:** novac, putovanja, domaćinstvo
 
@@ -74,6 +74,18 @@ Podaci ostaju. Ono što se ranije zvalo Rutine sada je pod Navike. Stari troško
 - **iPhone:** otvori adresu u Safariju → Podeli → Dodaj na početni ekran.
 - **Android:** otvori adresu u Chrome-u → meni ⋮ → Dodaj na početni ekran / Instaliraj aplikaciju.
 
+## Kalendar i Health na iPhone-u
+
+Web aplikacija ne sme direktno da čita Health ni kalendar, pa to radi prečica u aplikaciji Shortcuts. Prečica kopira tekst, a u planeru je **ikonica naloga → Kalendar i Health → Zalepi iz prečice**. Jedan podatak je jedan red:
+
+```
+kg;2026-12-27;62.4
+koraci;2026-12-27;8450
+kalendar;2026-12-28 09:00;2026-12-28 16:00;Posao
+```
+
+Ponovno lepljenje ne pravi duplikate. U drugom smeru, u svakoj obavezi postoji **Dodaj u kalendar telefona, sa podsetnikom**.
+
 ## Razvoj
 
 ```bash
@@ -86,6 +98,7 @@ npm run build
 | --- | --- |
 | `src/types.ts` | sve vrste stavki |
 | `src/logic.ts`, `src/dates.ts` | raspored, nizovi navika, novac, datumi |
+| `src/phone.ts` | razmena sa kalendarom i Health-om |
 | `src/nav.ts` | meni; ovde se dodaje ili sklanja ekran |
 | `src/store.ts` | čuvanje na uređaju |
 | `src/cloud.ts` | Firebase prijava i sinhronizacija |

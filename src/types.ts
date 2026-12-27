@@ -11,10 +11,62 @@ export interface Task extends Base {
   /** null = još nije raspoređeno */
   date: string | null
   time: string | null
+  /** Kraj, ako je uneto od–do. Manji od početka znači posle ponoći. */
+  end?: string | null
   done: boolean
   /** Cilj ili projekat iz kog je korak zakazan. */
   goalId: string | null
   stepId: string | null
+}
+
+/** Obaveza koja se ponavlja. Štiklira se u Day pod svojim id-jem, a preskočen dan pod id + ':x'. */
+export interface Repeat extends Base {
+  kind: 'repeat'
+  note: string
+  time: string | null
+  end: string | null
+  freq: 'day' | 'week' | 'month' | 'year'
+  /** Samo za nedeljno: dani i na koliko nedelja. */
+  days: number[]
+  gap: number
+  from: string
+  until: string | null
+}
+
+/** Cilj štednje, u evrima. Puni se iz šteka, redom po roku. */
+export interface Saving extends Base {
+  kind: 'saving'
+  target: number
+  due: string | null
+}
+
+export interface Course extends Base {
+  kind: 'course'
+  note: string
+  espb: number | null
+  /** 6–10 kad je položen. */
+  grade: number | null
+}
+
+export type ExamType = 'ispit' | 'kolokvijum' | 'projekat'
+/** Ispit, kolokvijum ili projekat; oblasti za učenje su u steps. */
+export interface Exam extends Base {
+  kind: 'exam'
+  type: ExamType
+  course: string | null
+  date: string | null
+  time: string | null
+  note: string
+  steps: Step[]
+  done: boolean
+}
+
+/** Koraci iz Health-a; id je 'koraci-YYYY-MM-DD'. */
+export interface Steps {
+  id: string
+  kind: 'steps'
+  date: string
+  count: number
 }
 
 /** Navika: jedna stvar koja se štiklira određenim danima. */
@@ -202,5 +254,5 @@ export interface Settings {
   targetKg: number | null
 }
 
-export type Titled = Task | Routine | Flow | Goal | Note | Wish | Entry | Transfer | Category | Bill | Trip | Chore | Shop | Workout | Session | Dish
-export type Item = Titled | Day | Menu | Weight | Week | Year | Settings
+export type Titled = Task | Routine | Flow | Goal | Note | Wish | Entry | Transfer | Category | Bill | Trip | Chore | Shop | Workout | Session | Dish | Repeat | Saving | Course | Exam
+export type Item = Titled | Day | Menu | Weight | Steps | Week | Year | Settings

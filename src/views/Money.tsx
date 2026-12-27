@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { addDays, addMonths, daysBetween, monthName, parse, plural, shortDate } from '../dates'
-import { balance, COMMON_CATEGORIES, currencyOf, free, make, money, parseExpense, wallet, WALLETS } from '../logic'
+import { addDays, addMonths, daysBetween, longDate, monthName, parse, plural, shortDate } from '../dates'
+import { balance, COMMON_CATEGORIES, currencyOf, free, make, money, parseExpense, savingPlan, stashGrowth, wallet, WALLETS } from '../logic'
 import { usePlanner } from '../planner'
 import type { Bill, Entry, Transfer } from '../types'
 import { Band, Bar, Empty, Icon, Line, QuickAdd } from '../ui'
@@ -20,6 +20,11 @@ export function Money() {
   const lastWallet = d.entries.find(e => e.flow === 'out')?.wallet ?? 'card'
   const moves: (Entry | Transfer)[] = [...m.list, ...d.transfers.filter(t => t.date.startsWith(month))]
     .sort((a, b) => b.date.localeCompare(a.date))
+
+  const plan = savingPlan(d, p.today)
+  const grown = stashGrowth(d, `${p.today.slice(0, 7)}-01`, addMonths(p.today, 1))
+  // Prosek poslednja tri meseca, za cilj bez roka.
+  const pace = stashGrowth(d, addDays(p.today, -90), addDays(p.today, 1)) / 3
 
   const pay = (b: Bill) => {
     const on = !b.paid[month]
@@ -89,6 +94,27 @@ export function Money() {
           ))}
           {rest > 0 && d.categories.length > 0 && <p className="soft">Bez kategorije: {p.money(rest)}</p>}
           <button className="plain" onClick={() => p.create(make.category('', p.today))}>Nova kategorija</button>
+        </section>
+        <section className="card">
+          <h2>Štednja</h2>
+          {!plan.list.length && <Empty>Za šta štediš? Upiši iznos i rok, a planer računa koliko mesečno da odvajaš u štek.</Empty>}
+          {plan.list.map(({ s, have, missing, months, monthly }) => (
+            <button key={s.id} className="budget" onClick={() => p.edit(s)}>
+              <span>{s.title}</span>
+              <Bar value={s.target ? have / s.target : 0} label={`${p.money(have, 'EUR')} od ${p.money(s.target, 'EUR')}`} />
+              <small>{missing <= 0 ? 'Skupljeno!'
+                : monthly ? `Još ${p.money(missing, 'EUR')}: ${p.money(monthly, 'EUR')} mesečno do ${longDate(s.due!)}${months! > 11 ? ` ${s.due!.slice(0, 4)}.` : ''}`
+                : s.due ? `Rok je prošao, fali ${p.money(missing, 'EUR')}`
+                : pace > 0 ? `Još ${p.money(missing, 'EUR')}, ovim tempom oko ${Math.ceil(missing / pace)} ${plural(Math.ceil(missing / pace), 'mesec', 'meseca', 'meseci')}`
+                : `Još ${p.money(missing, 'EUR')}`}</small>
+            </button>
+          ))}
+          {plan.list.length > 1 && <p className="soft">Štek prvo puni cilj sa najbližim rokom.</p>}
+          {plan.list.length > 0 && <p className="soft">Ovog meseca u štek: {p.money(grown, 'EUR')}</p>}
+          <div className="chips">
+            <button className="chip" onClick={() => p.create(make.saving('', p.today))}>Novi cilj štednje</button>
+            {plan.list.length > 0 && <button className="chip" onClick={() => p.create({ ...make.transfer(p.today), to: 'stash' })}>Odvoji u štek</button>}
+          </div>
         </section>
         <section className="card">
           <h2>Računi</h2>

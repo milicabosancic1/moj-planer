@@ -70,7 +70,8 @@ main section { display: grid; gap: 10px; }
 .list { list-style: none; margin: 0; padding: 0; }
 .row { display: flex; align-items: center; gap: 12px; min-height: 60px; border-bottom: 1px solid var(--line); }
 .row:last-child { border-bottom: 0; }
-.row time { flex: none; width: 50px; font-weight: 650; color: var(--main); font-variant-numeric: tabular-nums; }
+.row time { flex: none; width: 56px; font-weight: 650; color: var(--main); font-variant-numeric: tabular-nums; }
+.row time small { display: block; font-size: 13px; font-weight: 500; color: var(--soft); white-space: nowrap; }
 .text { flex: 1; text-align: left; padding: 9px 0; }
 .text > span { display: block; font-weight: 550; }
 .text small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14.5px; color: var(--soft); white-space: pre-line; }
@@ -127,6 +128,40 @@ main section { display: grid; gap: 10px; }
 .stats > * { display: grid; align-content: end; color: var(--band-soft); text-decoration: none; font-size: 14px; line-height: 1.25; }
 .stats b { font: 700 30px/1.15 'Gabarito Variable', sans-serif; color: #fff; }
 .stats .sum { font-size: 18px; white-space: normal; }
+/* Plan: nedelja i mesec */
+.plan-nav { justify-content: space-between; align-items: center; }
+.plan-nav > b { font: 650 18px 'Gabarito Variable', sans-serif; }
+.plan-nav + .week { margin-top: 10px; }
+.month-nav .wide-btn, .month-nav .wide-btn:nth-child(2) { padding: 0 18px; font-size: 15px; }
+.month-nav.plan-nav button { padding: 0 10px; }
+.kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.kinds button { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 84px; border-radius: 18px; background: var(--field); font-size: 15px; font-weight: 600; }
+.kinds svg { width: 28px; height: 28px; color: var(--main); }
+.kinds button:active { background: var(--blush); }
+
+/* Dan po satima */
+.tools { display: flex; gap: 8px; flex: none; }
+.hours { position: relative; margin-bottom: 8px; }
+.hour { position: absolute; inset-inline: 0; border-top: 1px solid var(--line); text-align: left; }
+.hour span { position: absolute; top: 3px; left: 0; font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.blocks { position: absolute; inset: 0 0 0 48px; pointer-events: none; }
+.block { position: absolute; display: flex; overflow: hidden; border-radius: 12px; background: var(--blush); pointer-events: auto; padding-left: 12px; }
+.block .text { padding: 5px 0; align-self: stretch; display: grid; align-content: start; line-height: 1.25; font-size: 15px; }
+.block .text > span { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.block .text small { font-size: 13px; color: var(--ink); }
+.block .check { height: 34px; margin: 0; }
+.block .check i { width: 24px; height: 24px; background: var(--bg); }
+.block .check[aria-checked=true] i { background: var(--main); }
+.block.point { background: var(--field); border: 1px dashed var(--soft); }
+.block.done { background: light-dark(#e6e2ce, #3a3a1c); }
+.now-line { position: absolute; left: 40px; right: 0; height: 2px; background: var(--warn); pointer-events: none; }
+.now-line::before { content: ''; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: inherit; }
+.away { color: var(--main); font-weight: 700; }
+.card .title .head-text { flex: 1 1 0; }
+.preview { max-height: 260px; overflow-y: auto; }
+.search-sheet { min-height: 70dvh; align-content: start; }
+.search-sheet h3 { font-size: 15px; margin: 0; color: var(--soft); }
+
 /* Tri mesta za novac */
 .wallets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
 .wallets button { text-align: left; background: rgb(255 255 255 / .14); border-radius: 18px; padding: 12px 14px; color: var(--band-soft); font-size: 15px; font-weight: 600; }
@@ -257,7 +292,7 @@ legend { padding: 0 0 6px; }
   .catch .quick { max-width: 1040px; background: rgb(255 255 255 / .14); color: #fff; }
   .catch .quick button { color: #fff; }
   .catch ::placeholder { color: var(--band-soft); }
-  .week, .month, .stats { max-width: 760px; }
+  .week, .month, .stats, .plan-nav { max-width: 760px; }
   main:not(.wide, .cols) > * { max-width: 760px; width: 100%; }
   .cols { display: block; columns: 2; column-gap: 18px; }
   .cols > * { break-inside: avoid; margin-bottom: 18px; }

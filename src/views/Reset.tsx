@@ -7,7 +7,7 @@ import { AutoText, Band, Icon, Line } from '../ui'
 
 const STEPS = [
   { id: 'obaveze', title: 'Isprazni listu obaveza', to: 'obaveze' },
-  { id: 'kalendar', title: 'Pogledaj kalendar za narednu nedelju', to: 'kalendar' },
+  { id: 'kalendar', title: 'Pogledaj kalendar za narednu nedelju', to: 'plan' },
   { id: 'projekti', title: 'Izaberi sledeći korak za svaki projekat', to: 'projekti' },
   { id: 'novac', title: 'Upiši troškove i proveri račune', to: 'novac' },
   { id: 'kuca', title: 'Kuća i spisak za kupovinu', to: 'kuca' },

@@ -1,18 +1,36 @@
 import type {
-  Bill, Category, Chore, Day, Dish, Entry, Flow, Goal, Item, Menu, Note, Routine, Session, Settings, Slot, Shop, Step, Task, Transfer, Trip, WalletId, Week, Weight, Wish, Workout, Year,
+  Bill, Category, Chore, Course, Day, Dish, Entry, Exam, Flow, Goal, Item, Menu, Note, Repeat, Routine, Saving, Session, Settings, Slot, Shop, Step, Steps, Task, Transfer, Trip, WalletId, Week, Weight, Wish, Workout, Year,
 } from './types'
-import { addDays, weekday } from './dates'
+import { addDays, daysBetween, parse, weekday } from './dates'
 
 export const uid = () =>
   crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 
 export const step = (title: string): Step => ({ id: uid(), title, done: false })
 
-/** '14:30 zubar' → vreme 14:30, naslov 'zubar'. */
-export const parseQuick = (raw: string): { title: string; time: string | null } => {
+const clock = (h: string, m = '00') => `${h.padStart(2, '0')}:${m}`
+/** '14:30 zubar', 'zubar 14:30', '9-16 posao', 'posao 9:30-11h' → naslov i vreme. */
+export const parseQuick = (raw: string): { title: string; time: string | null; end: string | null } => {
   const text = raw.trim()
-  const m = /^([01]?\d|2[0-3])[:.]([0-5]\d)\s+(.+)$/.exec(text)
-  return m ? { time: `${m[1].padStart(2, '0')}:${m[2]}`, title: m[3] } : { time: null, title: text }
+  const T = '([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?'
+  const range = `${T}\\s*[-–]\\s*${T}\\s*(h)?`
+  let m = new RegExp(`^${range}\\s+(.+)$`).exec(text)
+  let r = m ? { a: m[1], am: m[2], b: m[3], bm: m[4], h: m[5], title: m[6] } : null
+  if (!r && (m = new RegExp(`^(.+?)\\s+(?:od\\s+)?${range}$`).exec(text))) r = { title: m[1], a: m[2], am: m[3], b: m[4], bm: m[5], h: m[6] }
+  // '2-3 jabuke' nije vreme: bez minuta i bez h računa se tek od 6 i kad kraj ide posle početka.
+  if (r && (r.h || r.am || r.bm || (Number(r.a) >= 6 && Number(r.b) > Number(r.a)))) {
+    const [time, end] = [clock(r.a, r.am), clock(r.b, r.bm)]
+    if (time !== end) return { title: r.title, time, end }
+  }
+  const one = '([01]?\\d|2[0-3])[:.]([0-5]\\d)\\s*h?'
+  if ((m = new RegExp(`^${one}\\s+(.+)$`).exec(text))) return { title: m[3], time: clock(m[1], m[2]), end: null }
+  if ((m = new RegExp(`^(.+?)\\s+(?:u\\s+)?${one}$`).exec(text))) return { title: m[1], time: clock(m[2], m[3]), end: null }
+  return { title: text, time: null, end: null }
+}
+/** Trajanje u minutima, i preko ponoći. */
+export const duration = (time: string, end: string) => {
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+  return (min(end) - min(time) + 1440) % 1440
 }
 
 /** '1.250,50' i '1250.5' → broj; null ako nije iznos. */
@@ -36,7 +54,10 @@ const base = (title: string, created: string) => ({ id: uid(), title, created })
 /** Prazna stavka svake vrste, spremna za formu. */
 export const make = {
   task: (title: string, today: string, p: Partial<Task> = {}): Task => ({
-    ...base(title, today), kind: 'task', note: '', date: null, time: null, done: false, goalId: null, stepId: null, ...p,
+    ...base(title, today), kind: 'task', note: '', date: null, time: null, end: null, done: false, goalId: null, stepId: null, ...p,
+  }),
+  repeat: (title: string, today: string, from = today): Repeat => ({
+    ...base(title, today), kind: 'repeat', note: '', time: null, end: null, freq: 'week', days: [weekday(from)], gap: 1, from, until: null,
   }),
   routine: (title: string, today: string): Routine => ({ ...base(title, today), kind: 'routine', days: [0, 1, 2, 3, 4, 5, 6], time: null }),
   flow: (title: string, today: string, steps: string[] = [], time: string | null = null): Flow => ({
@@ -60,11 +81,20 @@ export const make = {
     ...base(title, today), kind: 'session', workout: null, date, minutes: null, note: '', done: true, ticks: {}, results: {},
   }),
   dish: (title: string, today: string): Dish => ({ ...base(title, today), kind: 'dish', ingredients: '' }),
+  saving: (title: string, today: string): Saving => ({ ...base(title, today), kind: 'saving', target: 0, due: null }),
+  course: (title: string, today: string): Course => ({ ...base(title, today), kind: 'course', note: '', espb: null, grade: null }),
+  exam: (title: string, today: string): Exam => ({
+    ...base(title, today), kind: 'exam', type: 'ispit', course: null, date: null, time: null, note: '', steps: [], done: false,
+  }),
   shop: (title: string, today: string): Shop => ({ ...base(title, today), kind: 'shop', done: false }),
 }
 
 export interface Data {
   tasks: Task[]
+  repeats: Repeat[]
+  savings: Saving[]
+  courses: Course[]
+  exams: Exam[]
   routines: Routine[]
   flows: Flow[]
   goals: Goal[]
@@ -85,6 +115,7 @@ export interface Data {
   menus: Map<string, Menu>
   /** Po datumu, najstarije prvo. */
   weights: Weight[]
+  steps: Steps[]
   days: Map<string, Day>
   weeks: Map<string, Week>
   years: Map<number, Year>
@@ -102,6 +133,10 @@ export const split = (items: Item[]): Data => {
   const due = (x: Goal) => x.due ?? '9999'
   return {
     tasks: of<Task>('task').sort(old),
+    savings: of<Saving>('saving').sort(by(x => x.due ?? '9999')),
+    courses: of<Course>('course').sort(by(x => x.title.toLowerCase())),
+    exams: of<Exam>('exam').sort(by(x => x.date ?? '9999')),
+    repeats: of<Repeat>('repeat').sort(old),
     routines: of<Routine>('routine').sort(by<Routine>(time)),
     flows: of<Flow>('flow').sort(by<Flow>(time)),
     goals: of<Goal>('goal').sort(by(due)),
@@ -120,6 +155,7 @@ export const split = (items: Item[]): Data => {
     dishes: of<Dish>('dish').sort(by(x => x.title.toLowerCase())),
     menus: new Map(of<Menu>('menu').map(x => [x.date, x])),
     weights: of<Weight>('weight').sort((a, b) => a.date.localeCompare(b.date)),
+    steps: of<Steps>('steps').sort((a, b) => a.date.localeCompare(b.date)),
     days: new Map(of<Day>('day').map(d => [d.date, d])),
     weeks: new Map(of<Week>('week').map(w => [w.date, w])),
     years: new Map(of<Year>('year').map(y => [y.year, y])),
@@ -154,7 +190,27 @@ export const SLOTS: { id: Slot; label: string }[] = [
 export const menuFor = (d: Data, date: string): Menu =>
   d.menus.get(date) ?? { id: `menu-${date}`, kind: 'menu', date, meals: {} }
 
-export type Row = { time: string | null; done: boolean } & (
+/** Da li obaveza koja se ponavlja pada na taj dan. */
+export const occursOn = (r: Repeat, date: string) => {
+  if (date < r.from || (r.until && date > r.until)) return false
+  if (r.freq === 'day') return true
+  if (r.freq === 'week') {
+    if (!r.days.includes(weekday(date))) return false
+    const weeks = daysBetween(addDays(r.from, -weekday(r.from)), addDays(date, -weekday(date))) / 7
+    return weeks % (r.gap || 1) === 0
+  }
+  const [a, b] = [parse(r.from), parse(date)]
+  if (r.freq === 'year' && a.getMonth() !== b.getMonth()) return false
+  const last = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate()
+  return b.getDate() === Math.min(a.getDate(), last)
+}
+export const skipKey = (r: Repeat) => `${r.id}:x`
+export const repeatsOn = (d: Data, date: string) =>
+  d.repeats.filter(r => occursOn(r, date) && !d.days.get(date)?.done[skipKey(r)])
+
+export type Row = { time: string | null; end?: string | null; done: boolean } & (
+  | { type: 'repeat'; item: Repeat }
+  | { type: 'exam'; item: Exam }
   | { type: 'task'; item: Task }
   | { type: 'routine'; item: Routine }
   | { type: 'flow'; item: Flow }
@@ -171,8 +227,12 @@ export const rowsFor = (d: Data, date: string): Row[] => [
   ...d.workouts.filter(w => onDay(w, date)).map((item): Row => ({
     type: 'workout', time: item.time, done: sessionFor(d, item, date).done, item,
   })),
+  ...repeatsOn(d, date).map((item): Row => ({
+    type: 'repeat', time: item.time, end: item.end, done: !!d.days.get(date)?.done[item.id], item,
+  })),
+  ...d.exams.filter(x => x.date === date).map((item): Row => ({ type: 'exam', time: item.time, done: item.done, item })),
   ...d.tasks.filter(t => t.date === date).map((item): Row => ({
-    type: 'task', time: item.time, done: item.done, item,
+    type: 'task', time: item.time, end: item.end, done: item.done, item,
   })),
 ].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'))
 
@@ -221,6 +281,11 @@ export const balance = (d: Data, id: WalletId) => sum([
 export const spentBetween = (d: Data, from: string, to: string) =>
   sum(d.entries.filter(e => e.flow === 'out' && e.date >= from && e.date < to).map(e => inRsd(d, e.amount, e.wallet)))
 
+/** Isto, za jednu kategoriju; null = bez kategorije. */
+export const spentIn = (d: Data, from: string, to: string, category: string | null) =>
+  sum(d.entries.filter(e => e.flow === 'out' && e.date >= from && e.date < to
+    && (category ? e.category === category : !d.categories.some(c => c.id === e.category))).map(e => inRsd(d, e.amount, e.wallet)))
+
 /** Sve o jednom mesecu ('YYYY-MM'), u dinarima. Plaćeni računi ulaze u potrošeno. */
 export const money = (d: Data, month: string) => {
   const list = d.entries.filter(e => e.date.startsWith(month))
@@ -234,7 +299,8 @@ export const money = (d: Data, month: string) => {
   const inCategory = (id: string | null) =>
     sum(out.filter(x => (id ? x.category === id : !d.categories.some(c => c.id === x.category))).map(x => x.n))
   const euros = list.some(e => e.wallet === 'stash') || d.bills.some(b => b.paid[month] && b.paidFrom?.[month] === 'stash')
-  return { list, income, spent: sum(out.map(x => x.n)), toPay, inCategory, euros }
+  const billsPaid = sum(d.bills.filter(b => b.paid[month]).map(b => inRsd(d, b.paid[month], b.paidFrom?.[month])))
+  return { billsPaid, list, income, spent: sum(out.map(x => x.n)), toPay, inCategory, euros }
 }
 /** Dinari koji ostaju kad se plate računi iz ovog meseca. Štek se ne dira. */
 export const free = (d: Data, today: string) =>
@@ -242,3 +308,102 @@ export const free = (d: Data, today: string) =>
 
 export const formatMoney = (n: number, currency: Currency = 'RSD') =>
   `${new Intl.NumberFormat('sr-Latn-RS', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n)} ${currency === 'EUR' ? '€' : 'RSD'}`
+
+/** Za pretragu: bez razlike između č/ć/c, š/s, ž/z i đ/dj. */
+export const plain = (s: string) => s.toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/\p{M}/gu, '')
+
+/* ---------- Dan po satima ---------- */
+
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+export const toTime = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+
+export interface Block {
+  key: string
+  title: string
+  done: boolean
+  /** Minuti od ponoći. */
+  start: number
+  end: number
+  /** Uneto je samo početno vreme. */
+  point: boolean
+  /** null = nastavak od juče, posle ponoći. */
+  row: Row | null
+}
+export const blocksFor = (d: Data, date: string): Block[] => {
+  const today = rowsFor(d, date).filter(r => r.time).map((row): Block => {
+    const start = toMin(row.time!)
+    const end = row.end ? toMin(row.end) : start
+    return { key: row.item.id, title: row.item.title, done: row.done, row, start, point: !row.end, end: row.end && end <= start ? 1440 : end }
+  })
+  const late = rowsFor(d, addDays(date, -1)).filter(r => r.time && r.end && r.end < r.time && r.end !== '00:00').map((r): Block => ({
+    key: `juce-${r.item.id}`, title: `${r.item.title}, od juče`, done: r.done, row: null, start: 0, end: toMin(r.end!), point: false,
+  }))
+  return [...late, ...today].sort((a, b) => a.start - b.start || b.end - a.end)
+}
+/** Parovi koji se preklapaju. Navike i rutine se ne računaju, one idu usput. */
+export const clashes = (blocks: Block[]) => {
+  const list = blocks.filter(b => b.row?.type !== 'routine' && b.row?.type !== 'flow')
+  const end = (b: Block) => (b.point ? b.start + 1 : b.end)
+  return list.flatMap((a, i) => list.slice(i + 1).filter(b => a.start < end(b) && b.start < end(a)).map(b => [a, b] as const))
+}
+/** Slobodni minuti između dva vremena; računaju se samo obaveze sa trajanjem. */
+export const freeMinutes = (blocks: Block[], from: number, to: number) => {
+  let free = 0, at = from
+  for (const b of blocks.filter(x => !x.point)) {
+    if (b.start > at) free += Math.min(b.start, to) - at
+    at = Math.min(to, Math.max(at, b.end))
+  }
+  return free + Math.max(0, to - at)
+}
+
+/* ---------- Štednja ---------- */
+
+/** Koliko je štek porastao u periodu od–do. */
+export const stashGrowth = (d: Data, from: string, to: string) => sum([
+  ...d.entries.filter(e => e.wallet === 'stash' && e.date >= from && e.date < to).map(e => (e.flow === 'in' ? e.amount : -e.amount)),
+  ...d.transfers.filter(t => t.date >= from && t.date < to).map(t => (t.to === 'stash' ? t.in : 0) - (t.from === 'stash' ? t.out : 0)),
+])
+/** Štek popunjava ciljeve redom: prvo onaj sa najbližim rokom. */
+export const savingPlan = (d: Data, today: string) => {
+  let rest = Math.max(0, balance(d, 'stash'))
+  const list = d.savings.map(s => {
+    const have = Math.min(rest, s.target)
+    rest = sum([rest, -have])
+    const missing = sum([s.target, -have])
+    const months = s.due && s.due > today ? Math.max(1, Math.round(daysBetween(today, s.due) / 30.44)) : null
+    return { s, have, missing, months, monthly: months ? Math.ceil(missing / months) : null }
+  })
+  return { list, rest }
+}
+
+/* ---------- Učenje ---------- */
+
+export interface StudyPlan { from: string; days: number[]; time: string | null; end: string | null; review: boolean }
+/** Raspoređuje nenaučene oblasti ravnomerno do ispita. Već zakazane pomera umesto da ih duplira. */
+export const planStudy = (d: Data, exam: Exam, plan: StudyPlan, today: string): { save: Task[]; remove: Task[] } => {
+  const mine = d.tasks.filter(t => t.goalId === exam.id)
+  const topics = exam.steps.filter(s => !s.done)
+  const days: string[] = []
+  for (let x = plan.from; exam.date && x < exam.date; x = addDays(x, 1)) if (plan.days.includes(weekday(x))) days.push(x)
+  const last = plan.review && days.length > 1 ? days.pop()! : null
+  if (!days.length) return { save: [], remove: [] }
+  const long = plan.time && plan.end ? duration(plan.time, plan.end) : 0
+  const perDay = new Map<string, number>()
+  const slot = (date: string) => {
+    const n = perDay.get(date) ?? 0
+    perDay.set(date, n + 1)
+    if (!plan.time) return { time: null, end: null }
+    const start = toMin(plan.time) + n * (long || 60)
+    // Što ne stane do ponoći ostaje bez vremena.
+    if (n && start + long >= 1440) return { time: null, end: null }
+    return { time: toTime(start), end: long ? toTime(start + long) : null }
+  }
+  const save = topics.map((s, i): Task => {
+    const date = days[Math.floor((i * days.length) / topics.length)]
+    const old = mine.find(t => t.stepId === s.id)
+    return { ...(old ?? make.task('', today, { goalId: exam.id, stepId: s.id })), title: s.title, date, ...slot(date) }
+  })
+  const again = mine.find(t => t.stepId === 'ponavljanje')
+  if (last) save.push({ ...(again ?? make.task('', today, { goalId: exam.id, stepId: 'ponavljanje' })), title: `Ponavljanje: ${exam.title}`, date: last, ...slot(last) })
+  return { save, remove: !last && again && !again.done ? [again] : [] }
+}

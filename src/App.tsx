@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { todayIso } from './dates'
-import { flowDone, flowKey, flowStepDone, formatMoney, make, sessionFor, split } from './logic'
+import { flowDone, flowKey, flowStepDone, formatMoney, make, sessionFor, skipKey, split } from './logic'
 import type { Store } from './store'
 import type { Item } from './types'
 import { PlannerContext, type Planner, type Sheet } from './planner'
@@ -9,7 +9,7 @@ import { GROUPS, VIEWS } from './nav'
 import { Sheets, type Account } from './Sheets'
 
 const tabFromHash = () => {
-  const id = location.hash.slice(1)
+  const id = location.hash.slice(1).replace(/^(danas|kalendar)$/, 'plan')
   return id === 'meni' || VIEWS.some(v => v.id === id) ? id : 'pocetna'
 }
 
@@ -71,7 +71,7 @@ export function App({ store, account }: { store: Store; account: Account }) {
     const self: Planner = {
       today, data, save, notify,
       open: setSheet,
-      edit: item => setSheet({ type: 'item', item }),
+      edit: (item, date) => setSheet({ type: 'item', item, date }),
       create: item => setSheet({ type: 'item', item, isNew: true }),
       money: formatMoney,
       remove(item) {
@@ -81,7 +81,7 @@ export function App({ store, account }: { store: Store; account: Account }) {
       toggleTask(task) {
         const done = !task.done
         save({ ...task, done })
-        const goal = [...data.goals, ...data.projects].find(g => g.id === task.goalId)
+        const goal = [...data.goals, ...data.projects, ...data.exams].find(g => g.id === task.goalId)
         if (goal?.steps.some(s => s.id === task.stepId)) {
           save({ ...goal, steps: goal.steps.map(s => (s.id === task.stepId ? { ...s, done } : s)) })
         }
@@ -98,8 +98,14 @@ export function App({ store, account }: { store: Store; account: Account }) {
         tick(date, Object.fromEntries(f.steps.filter(s => !stepId || s.id === stepId)
           .map(s => [flowKey(f, s), stepId ? !flowStepDone(data, f, s, date) : all])))
       },
+      skip(r, date) {
+        tick(date, { [skipKey(r)]: true })
+        notify('Preskočeno za taj dan', () => tick(date, { [skipKey(r)]: false }))
+      },
       toggleRow(r, date) {
         if (r.type === 'task') self.toggleTask(r.item)
+        else if (r.type === 'exam') save({ ...r.item, done: !r.done })
+        else if (r.type === 'repeat') tick(date, { [r.item.id]: !r.done })
         else if (r.type === 'routine') self.toggleRoutine(r.item, date)
         else if (r.type === 'flow') self.toggleFlow(r.item, date)
         else {
@@ -113,7 +119,7 @@ export function App({ store, account }: { store: Store; account: Account }) {
 
   const View = VIEWS.find(v => v.id === tab)?.view ?? Menu
   const bar = (id: string, label: string) => (
-    <a href={`#${id}`} aria-current={id === tab || (id === 'meni' && !['pocetna', 'danas', 'kalendar'].includes(tab)) ? 'page' : undefined}>
+    <a href={`#${id}`} aria-current={id === tab || (id === 'meni' && !['pocetna', 'plan', 'novac'].includes(tab)) ? 'page' : undefined}>
       <Icon name={id} />{label}
     </a>
   )
@@ -140,9 +146,9 @@ export function App({ store, account }: { store: Store; account: Account }) {
       )}
       <nav className="tabs" aria-label="Glavni meni">
         {bar('pocetna', 'Početna')}
-        {bar('danas', 'Danas')}
+        {bar('plan', 'Plan')}
         <button className="add" aria-label="Brzi unos" onClick={() => setSheet({ type: 'capture' })}><Icon name="plus" /></button>
-        {bar('kalendar', 'Kalendar')}
+        {bar('novac', 'Novac')}
         {bar('meni', 'Meni')}
       </nav>
       {sheet && <Sheets sheet={sheet} account={account} items={items ?? []} close={() => setSheet(null)} />}

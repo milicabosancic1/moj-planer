@@ -1,10 +1,7 @@
 import { useState } from 'react'
-import { make } from '../logic'
+import { make, plain } from '../logic'
 import { usePlanner } from '../planner'
 import { Band, Empty } from '../ui'
-
-// Pretraga ne razlikuje č/ć/c, š/s, ž/z, đ/dj.
-const plain = (s: string) => s.toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/\p{M}/gu, '')
 
 export function Notes() {
   const p = usePlanner()

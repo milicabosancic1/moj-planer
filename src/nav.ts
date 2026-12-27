@@ -1,12 +1,13 @@
 import { Home } from './views/Home'
-import { Today } from './views/Today'
-import { Calendar } from './views/Calendar'
+import { Plan } from './views/Plan'
 import { Inbox } from './views/Inbox'
 import { Habits } from './views/Habits'
 import { Flows } from './views/Flows'
 import { Goals, Projects } from './views/Goals'
+import { School } from './views/School'
 import { Notes } from './views/Notes'
 import { Reset } from './views/Reset'
+import { Month } from './views/Month'
 import { YearView } from './views/Year'
 import { Wishes } from './views/Wishes'
 import { Money } from './views/Money'
@@ -21,12 +22,12 @@ export const GROUPS = [
   {
     title: 'Produktivnost',
     views: [
-      { id: 'danas', label: 'Danas', view: Today },
-      { id: 'kalendar', label: 'Kalendar', view: Calendar },
+      { id: 'plan', label: 'Plan', view: Plan },
       { id: 'obaveze', label: 'Obaveze', view: Inbox },
       { id: 'navike', label: 'Navike', view: Habits },
       { id: 'rutine', label: 'Rutine', view: Flows },
       { id: 'projekti', label: 'Projekti', view: Projects },
+      { id: 'fakultet', label: 'Fakultet', view: School },
       { id: 'beleske', label: 'Beleške', view: Notes },
       { id: 'reset', label: 'Nedeljni reset', view: Reset },
     ],
@@ -34,6 +35,7 @@ export const GROUPS = [
   {
     title: 'Vizija',
     views: [
+      { id: 'mesec', label: 'Pregled meseca', view: Month },
       { id: 'godina', label: 'Moja godina', view: YearView },
       { id: 'ciljevi', label: 'Ciljevi', view: Goals },
       { id: 'zelje', label: 'Lista želja', view: Wishes },

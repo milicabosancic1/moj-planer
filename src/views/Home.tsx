@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { addDays, dayName, daysBetween, dueLabel, longDate, plural, weekday } from '../dates'
 import { balance, choresFor, free, menuFor, routineDone, routineOn, rowsFor, SLOTS, WALLETS } from '../logic'
 import { usePlanner } from '../planner'
+import { away } from './School'
 import { Band, Bar, Empty, Line } from '../ui'
 
 const Card = ({ title, to, children }: { title: string; to: string; children: ReactNode }) => (
@@ -25,6 +26,7 @@ export function Home() {
     .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999')).slice(0, 3)
   const trip = d.trips.find(t => t.from && (t.to ?? t.from) >= today)
   const chores = choresFor(d, today)
+  const exam = d.exams.find(x => !x.done && x.date && x.date >= today)
   const { meals } = menuFor(d, today)
   const inbox = d.tasks.filter(t => !t.date && !t.done).length
 
@@ -33,21 +35,28 @@ export function Home() {
       <Band title={d.settings.name ? `${hello}, ${d.settings.name}` : hello} sub={`${dayName(today)}, ${longDate(today)}`}>
         {focus && <p className="focus">Fokus ove nedelje: {focus}</p>}
         <div className="stats">
-          <a href="#danas"><b>{rows.length - open.length}/{rows.length}</b>urađeno danas</a>
+          <a href="#plan"><b>{rows.length - open.length}/{rows.length}</b>urađeno danas</a>
           <a href="#navike"><b>{habits.filter(r => routineDone(d, r, today)).length}/{habits.length}</b>navike</a>
           <a href="#obaveze"><b>{inbox}</b>za raspored</a>
         </div>
       </Band>
       <main className="cols">
-        <Card title="Sledeće na redu" to="danas">
+        <Card title="Sledeće na redu" to="plan">
           {!open.length && <Empty>{rows.length ? 'Sve za danas je gotovo.' : 'Danas ništa nije zakazano.'}</Empty>}
           <ul className="list">
             {open.slice(0, 5).map(r => (
-              <Line key={r.item.id} title={r.item.title} time={r.time}
+              <Line key={r.item.id} title={r.item.title} time={r.time} end={r.end}
                 onToggle={() => p.toggleRow(r, today)} />
             ))}
           </ul>
         </Card>
+        {exam && (
+          <Card title="Fakultet" to="fakultet">
+            <button className="text" onClick={() => p.edit(exam)}><span>{exam.title}</span><small>{exam.type}, {away(exam.date!, today)}</small></button>
+            {exam.steps.length > 0 && <Bar value={exam.steps.filter(s => s.done).length / exam.steps.length}
+              label={`${exam.steps.filter(s => s.done).length}/${exam.steps.length}`} />}
+          </Card>
+        )}
         <Card title="Novac" to="novac">
           <dl className="purse">
             {WALLETS.map(w => <div key={w.id}><dt>{w.label}</dt><dd>{p.money(balance(d, w.id), w.currency)}</dd></div>)}

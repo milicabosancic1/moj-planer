@@ -45,7 +45,7 @@ export const localStore = (): Store => {
   }
 }
 
-const PLAIN = ['task', 'routine', 'flow', 'goal', 'project', 'note', 'wish', 'entry', 'transfer', 'category', 'bill', 'trip', 'chore', 'shop', 'workout', 'session', 'dish']
+const PLAIN = ['task', 'routine', 'flow', 'goal', 'project', 'note', 'wish', 'entry', 'transfer', 'category', 'bill', 'trip', 'chore', 'shop', 'workout', 'session', 'dish', 'repeat', 'saving', 'course', 'exam']
 /** Provera pre učitavanja rezervne kopije. */
 export const isItem = (x: unknown): x is Item => {
   const i = x as Item
@@ -54,15 +54,18 @@ export const isItem = (x: unknown): x is Item => {
   if (i.kind === 'settings') return i.id === 'settings'
   if (i.kind === 'day' || i.kind === 'week') return typeof i.date === 'string' && map(i.done)
   if (i.kind === 'menu') return typeof i.date === 'string' && map(i.meals)
+  if (i.kind === 'steps') return typeof i.date === 'string' && typeof i.count === 'number'
   if (i.kind === 'weight') return typeof i.date === 'string' && typeof i.kg === 'number'
   if (i.kind === 'year') return typeof i.year === 'number' && map(i.months)
   if (!PLAIN.includes(i.kind) || typeof i.title !== 'string' || typeof i.created !== 'string') return false
-  if ('steps' in i || ['goal', 'project', 'flow', 'trip', 'workout'].includes(i.kind)) {
+  if ('steps' in i || ['goal', 'project', 'flow', 'trip', 'workout', 'exam'].includes(i.kind)) {
     if (!Array.isArray((i as { steps?: unknown }).steps)) return false
   }
   if (i.kind === 'session') return typeof i.date === 'string' && map(i.ticks) && map(i.results)
   if (i.kind === 'dish') return typeof i.ingredients === 'string'
   if (i.kind === 'routine' || i.kind === 'flow' || i.kind === 'workout') return Array.isArray(i.days)
+  if (i.kind === 'repeat') return Array.isArray(i.days) && typeof i.from === 'string' && ['day', 'week', 'month', 'year'].includes(i.freq)
+  if (i.kind === 'saving') return typeof i.target === 'number'
   if (i.kind === 'entry') return typeof i.amount === 'number' && typeof i.date === 'string'
   if (i.kind === 'transfer') return typeof i.out === 'number' && typeof i.in === 'number' && typeof i.date === 'string'
   if (i.kind === 'bill') return typeof i.amount === 'number' && map(i.paid)

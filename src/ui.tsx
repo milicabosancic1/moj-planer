@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { flowStepDone, make, parseQuick, rowsFor } from './logic'
 import { usePlanner } from './planner'
 import type { Step } from './types'
 
 const PATHS: Record<string, ReactNode> = {
   pocetna: <><path d="M4 11.500 12 4.500l8 7" /><path d="M6 10v9.500h12V10" /><path d="M10 19.500v-5h4v5" /></>,
-  danas: <><path d="M4 7.500 6 9.500 9.500 5.500M4 16.500l2 2 3.500-4" /><path d="M13 7.500h7M13 16.500h7" /></>,
-  kalendar: <><rect x="4" y="5.500" width="16" height="14.500" rx="3" /><path d="M4 10.500h16M8.500 3v4M15.500 3v4" /></>,
+  plan: <><rect x="4" y="5.500" width="16" height="14.500" rx="3" /><path d="M4 10.500h16M8.500 3v4M15.500 3v4" /></>,
   obaveze: <><path d="M4 13.500 6.500 5h11l2.500 8.500V19H4z" /><path d="M4 13.500h4.500l1.500 2.500h4l1.500-2.500H20" /></>,
   navike: <><path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500" /><path d="M19.700 3.500v4h-4" /></>,
   rutine: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400" /></>,
   projekti: <path d="M3.500 18.500v-12h6l2 2.500h9v9.500z" />,
   beleske: <><path d="M6 3.500h8l4 4v13H6z" /><path d="M9.500 11.500h5M9.500 15.500h5" /></>,
   reset: <><path d="M4 12h3l2.500-6 4 12 2.500-6h4" /></>,
+  trazi: <><circle cx="10.500" cy="10.500" r="6" /><path d="m15 15 5 5" /></>,
+  fakultet: <><path d="M2.500 9 12 4.500 21.500 9 12 13.500z" /><path d="M6.500 11v5c3 2.500 8 2.500 11 0v-5M21.500 9v5" /></>,
+  mesec: <path d="M5 20V11M12 20V4M19 20v-6" />,
   godina: <><circle cx="12" cy="12" r="8.500" /><path d="m15.500 8.500-2 5-5 2 2-5z" /></>,
   ciljevi: <><path d="M6 21V4" /><path d="M6 4.500h12l-3 4 3 4H6" /></>,
   zelje: <path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z" />,
@@ -23,6 +24,7 @@ const PATHS: Record<string, ReactNode> = {
   kilaza: <><rect x="4" y="4" width="16" height="16.500" rx="3.500" /><path d="M8 10.500a5 5 0 0 1 8 0zM12 10.500l1.200-2" /></>,
   kuca: <><path d="M5 4h14v16.500H5z" /><path d="M5 9h14M8.500 6.500h.01" /><circle cx="12" cy="14.500" r="3" /></>,
   meni: <path d="M4 6.500h16M4 12h16M4 17.500h16" />,
+  kupovina: <><path d="M4 4.500h2.500l2 11h9l2-8H7.200" /><path d="M9.500 19.500h.01M16.500 19.500h.01" /></>,
   check: <path d="m5.500 12.500 4.200 4.200 9-9.500" />,
   more: <><circle cx="12" cy="8.500" r="3.700" /><path d="M4.500 20c.8-4 3.800-6 7.500-6s6.700 2 7.500 6" /></>,
   prev: <path d="m14.500 5-7 7 7 7" />,
@@ -43,14 +45,14 @@ export function Check({ done, label, onToggle }: { done: boolean; label: string;
 }
 
 /** Red liste: naslov (dodir otvara formu), dodatak i kvačica. */
-export function Line({ title, meta, warn, time, done, onOpen, onToggle, children }: {
-  title: string; meta?: string | false; warn?: boolean; time?: string | null; done?: boolean
+export function Line({ title, meta, warn, time, end, done, onOpen, onToggle, children }: {
+  title: string; meta?: string | false; warn?: boolean; time?: string | null; end?: string | null; done?: boolean
   onOpen?: () => void; onToggle?: () => void; children?: ReactNode
 }) {
   const text = <><span>{title}</span>{meta && <small className={warn ? 'warn' : ''}>{meta}</small>}</>
   return (
     <li className={done ? 'row done' : 'row'}>
-      {time && <time>{time}</time>}
+      {time && <time>{time}{end && <small>do {end}</small>}</time>}
       {onOpen ? <button className="text" onClick={onOpen}>{text}</button> : <div className="text">{text}</div>}
       {children}
       {onToggle && <Check done={!!done} label={title} onToggle={onToggle} />}
@@ -127,9 +129,12 @@ export function Band({ title, sub, children }: { title: string; sub?: string; ch
           <h1>{title}</h1>
           {sub && <p>{sub}</p>}
         </div>
+        <div className="tools">
+        <button className="round" aria-label="Pretraga" onClick={() => open({ type: 'search' })}><Icon name="trazi" /></button>
         <button className="round" aria-label="Nalog i podaci" onClick={() => open({ type: 'settings' })}>
           <Icon name="more" />
         </button>
+        </div>
       </div>
       {children}
     </header>
@@ -147,43 +152,3 @@ export const Bar = ({ value, label, over }: { value: number; label: string; over
 
 export const stepsLabel = (steps: Step[]) => `${steps.filter(s => s.done).length}/${steps.length}`
 
-/** Raspored jednog dana: rutine, navike i obaveze zajedno, prvo one sa vremenom. */
-export function DayList({ date }: { date: string }) {
-  const p = usePlanner()
-  const rows = rowsFor(p.data, date)
-  const timed = rows.filter(r => r.time)
-  const loose = rows.filter(r => !r.time)
-
-  const line = (r: (typeof rows)[number]) => {
-    const props = { title: r.item.title, time: r.time, done: r.done }
-    if (r.type === 'flow') {
-      const n = r.item.steps.filter(s => flowStepDone(p.data, r.item, s, date)).length
-      return <Line key={r.item.id} {...props} meta={`rutina, ${n}/${r.item.steps.length}`}
-        onOpen={() => { location.hash = 'rutine' }} onToggle={() => p.toggleFlow(r.item, date)} />
-    }
-    if (r.type === 'routine') {
-      return <Line key={r.item.id} {...props} meta="navika" onOpen={() => p.edit(r.item)} onToggle={() => p.toggleRoutine(r.item, date)} />
-    }
-    if (r.type === 'workout') {
-      return <Line key={r.item.id} {...props} meta="trening" onOpen={() => { location.hash = 'treninzi' }} onToggle={() => p.toggleRow(r, date)} />
-    }
-    const goal = [...p.data.goals, ...p.data.projects].find(g => g.id === r.item.goalId)
-    return <Line key={r.item.id} {...props} meta={[goal?.title, r.item.note].filter(Boolean).join(', ')}
-      onOpen={() => p.edit(r.item)} onToggle={() => p.toggleTask(r.item)} />
-  }
-
-  return (
-    <>
-      <QuickAdd id="dodaj-dan" label="Nova obaveza za ovaj dan" placeholder="Dodaj, npr. 14:30 zubar"
-        onAdd={text => { const q = parseQuick(text); p.save(make.task(q.title, p.today, { time: q.time, date })) }} />
-      {!rows.length && <Empty>Ništa nije zakazano za ovaj dan.</Empty>}
-      {timed.length > 0 && <ul className="list">{timed.map(line)}</ul>}
-      {loose.length > 0 && (
-        <section>
-          {timed.length > 0 && <h2>Bilo kad u toku dana</h2>}
-          <ul className="list">{loose.map(line)}</ul>
-        </section>
-      )}
-    </>
-  )
-}
